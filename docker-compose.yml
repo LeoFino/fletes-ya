@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: fletes-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fletes_db
+      POSTGRES_USER: fletes_user
+      POSTGRES_PASSWORD: fletes_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - fletes-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fletes_user -d fletes_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: fletes-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://fletes_user:fletes_pass@postgres:5432/fletes_db
+      JWT_SECRET: cambia_esto_en_produccion
+      JWT_EXPIRATION: 24h
+      PORT: 3000
+      NODE_ENV: development
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    networks:
+      - fletes-network
+
+volumes:
+  postgres_data:
+
+networks:
+  fletes-network:
+    driver: bridge

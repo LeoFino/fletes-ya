@@ -1,0 +1,219 @@
+// prisma/schema.prisma
+// ORM para PostgreSQL — Fletes Ya
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ════════════════════════════════════════
+// ENUMS
+// ════════════════════════════════════════
+
+enum MetodoRegistro {
+  EMAIL
+  GOOGLE
+  APPLE
+}
+
+enum EstadoUsuario {
+  ACTIVO
+  SUSPENDIDO
+  ELIMINADO
+}
+
+enum EstadoVerificacion {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+  SUSPENDIDO
+}
+
+enum TipoVehiculo {
+  FURGON
+  CAMIONETA
+  CAMION_PEQUENO
+}
+
+enum EstadoVehiculo {
+  ACTIVO
+  BAJA
+}
+
+enum TipoCarga {
+  MUEBLES
+  ELECTRODOMESTICOS
+  CONSTRUCCION
+  FRAGIL
+  OTROS
+}
+
+enum EstadoViaje {
+  PENDIENTE
+  ACEPTADO
+  EN_CAMINO
+  CARGA_RECOGIDA
+  COMPLETADO
+  CANCELADO
+}
+
+enum MetodoPago {
+  EFECTIVO
+  TRANSFERENCIA
+  TARJETA
+}
+
+enum TipoCalificador {
+  USUARIO
+  CONDUCTOR
+}
+
+// ════════════════════════════════════════
+// MODELOS
+// ════════════════════════════════════════
+
+model Usuario {
+  id                   String          @id @default(uuid())
+  nombre               String          @db.VarChar(100)
+  apellido             String          @db.VarChar(100)
+  email                String          @unique @db.VarChar(150)
+  telefono             String?         @db.VarChar(20)
+  passwordHash         String          @map("password_hash")
+  fotoPerfil           String?         @map("foto_perfil_url")
+  metodaRegistro       MetodoRegistro  @default(EMAIL) @map("metodo_registro")
+  estado               EstadoUsuario   @default(ACTIVO)
+  verificado           Boolean         @default(false)
+  calificacionPromedio Decimal         @default(0) @map("calificacion_promedio") @db.Decimal(3, 2)
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+
+  // Relaciones
+  conductor            Conductor?
+  viajesComoUsuario    Viaje[]         @relation("ViajeUsuario")
+
+  @@map("usuarios")
+}
+
+model Conductor {
+  id                   String              @id @default(uuid())
+  usuarioId            String              @unique @map("usuario_id")
+  dni                  String              @unique @db.VarChar(20)
+  estadoVerificacion   EstadoVerificacion  @default(PENDIENTE) @map("estado_verificacion")
+  urlLicencia          String?             @map("url_licencia")
+  urlSeguro            String?             @map("url_seguro")
+  urlVtv               String?             @map("url_vtv")
+  urlAntecedentes      String?             @map("url_antecedentes")
+  viajesCompletados    Int                 @default(0) @map("viajes_completados")
+  calificacionPromedio Decimal             @default(0) @map("calificacion_promedio") @db.Decimal(3, 2)
+  disponible           Boolean             @default(false)
+  latitudActual        Decimal?            @map("latitud_actual") @db.Decimal(10, 8)
+  longitudActual       Decimal?            @map("longitud_actual") @db.Decimal(11, 8)
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+
+  // Relaciones
+  usuario              Usuario             @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  vehiculos            Vehiculo[]
+  viajesComoConductor  Viaje[]             @relation("ViajeConductor")
+
+  @@map("conductores")
+}
+
+model Vehiculo {
+  id           String         @id @default(uuid())
+  conductorId  String         @map("conductor_id")
+  tipo         TipoVehiculo
+  marca        String         @db.VarChar(50)
+  modelo       String         @db.VarChar(50)
+  anio         Int            @db.SmallInt
+  patente      String         @unique @db.VarChar(10)
+  color        String?        @db.VarChar(30)
+  capacidadKg  Decimal        @map("capacidad_kg") @db.Decimal(8, 2)
+  capacidadM3  Decimal?       @map("capacidad_m3") @db.Decimal(6, 2)
+  estado       EstadoVehiculo @default(ACTIVO)
+  fotoUrl      String?        @map("foto_url")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  // Relaciones
+  conductor    Conductor      @relation(fields: [conductorId], references: [id], onDelete: Cascade)
+  viajes       Viaje[]
+
+  @@map("vehiculos")
+}
+
+model Viaje {
+  id                String      @id @default(uuid())
+  usuarioId         String      @map("usuario_id")
+  conductorId       String?     @map("conductor_id")
+  vehiculoId        String?     @map("vehiculo_id")
+
+  // Origen
+  origenDireccion   String      @map("origen_direccion") @db.VarChar(300)
+  origenLatitud     Decimal     @map("origen_latitud") @db.Decimal(10, 8)
+  origenLongitud    Decimal     @map("origen_longitud") @db.Decimal(11, 8)
+
+  // Destino
+  destinoDireccion  String      @map("destino_direccion") @db.VarChar(300)
+  destinoLatitud    Decimal     @map("destino_latitud") @db.Decimal(10, 8)
+  destinoLongitud   Decimal     @map("destino_longitud") @db.Decimal(11, 8)
+
+  // Carga
+  tipoCarga         TipoCarga   @map("tipo_carga")
+  descripcionCarga  String?     @map("descripcion_carga")
+  pesoEstimadoKg    Decimal?    @map("peso_estimado_kg") @db.Decimal(8, 2)
+  fotosCarga        String[]    @map("fotos_carga")
+
+  // Precio
+  distanciaKm       Decimal?    @map("distancia_km") @db.Decimal(8, 2)
+  precioEstimado    Decimal?    @map("precio_estimado") @db.Decimal(10, 2)
+  precioFinal       Decimal?    @map("precio_final") @db.Decimal(10, 2)
+
+  // Estado
+  estado            EstadoViaje @default(PENDIENTE)
+  metodoPago        MetodoPago? @map("metodo_pago")
+
+  // Timestamps del ciclo de vida
+  fechaSolicitud    DateTime    @default(now()) @map("fecha_solicitud")
+  fechaAceptacion   DateTime?   @map("fecha_aceptacion")
+  fechaInicio       DateTime?   @map("fecha_inicio")
+  fechaRecogida     DateTime?   @map("fecha_recogida")
+  fechaCompletado   DateTime?   @map("fecha_completado")
+
+  // Prueba de entrega
+  fotoEntregaUrl    String?     @map("foto_entrega_url")
+  firmaReceptorUrl  String?     @map("firma_receptor_url")
+
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  // Relaciones
+  usuario           Usuario        @relation("ViajeUsuario", fields: [usuarioId], references: [id])
+  conductor         Conductor?     @relation("ViajeConductor", fields: [conductorId], references: [id])
+  vehiculo          Vehiculo?      @relation(fields: [vehiculoId], references: [id])
+  calificaciones    Calificacion[]
+
+  @@map("viajes")
+}
+
+model Calificacion {
+  id              String          @id @default(uuid())
+  viajeId         String          @map("viaje_id")
+  tipoCalificador TipoCalificador @map("tipo_calificador")
+  calificadorId   String          @map("calificador_id")
+  calificadoId    String          @map("calificado_id")
+  puntaje         Int             // 1 a 5
+  comentario      String?
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  // Relaciones
+  viaje           Viaje           @relation(fields: [viajeId], references: [id], onDelete: Cascade)
+
+  // Un solo review por viaje por cada parte
+  @@unique([viajeId, tipoCalificador])
+  @@map("calificaciones")
+}

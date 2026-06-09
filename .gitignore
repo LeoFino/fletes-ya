@@ -1,0 +1,64 @@
+# ================================
+# NODE
+# ================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+package-lock.json
+yarn.lock
+
+# ================================
+# TYPESCRIPT
+# ================================
+dist/
+build/
+*.tsbuildinfo
+
+# ================================
+# ENTORNO Y SECRETOS
+# ================================
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+secrets/
+
+# ================================
+# BASE DE DATOS
+# ================================
+*.sql.bak
+
+# ================================
+# LOGS
+# ================================
+logs/
+*.log
+
+# ================================
+# EDITORES
+# ================================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ================================
+# SISTEMA OPERATIVO
+# ================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ================================
+# TESTING
+# ================================
+coverage/
+.nyc_output/
+
+# ================================
+# DOCKER
+# ================================
+docker-compose.override.yml
