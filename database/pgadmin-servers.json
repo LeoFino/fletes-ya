@@ -1,0 +1,15 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Fletes Ya — Local",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "fletes_db",
+      "Username": "fletes_user",
+      "Password": "fletes_pass",
+      "SSLMode": "prefer",
+      "PassFile": "/tmp/pgpassfile"
+    }
+  }
+}
