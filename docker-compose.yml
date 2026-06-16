@@ -1,19 +1,31 @@
-version: '3.8'
+# ============================================================
+# FLETES YA — Docker Compose (Entorno local de desarrollo)
+# Incluye: PostgreSQL + pgAdmin + Backend Node.js
+# Uso: docker compose up -d
+# ============================================================
+
+version: '3.9'
 
 services:
 
+  # ──────────────────────────────────────────────────────────
+  # BASE DE DATOS — PostgreSQL 15
+  # ──────────────────────────────────────────────────────────
   postgres:
     image: postgres:15-alpine
     container_name: fletes-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: fletes_db
-      POSTGRES_USER: fletes_user
+      POSTGRES_DB:       fletes_db
+      POSTGRES_USER:     fletes_user
       POSTGRES_PASSWORD: fletes_pass
     ports:
       - "5432:5432"
     volumes:
+      # Datos persistentes entre reinicios de Docker
       - postgres_data:/var/lib/postgresql/data
+      # Script SQL se ejecuta automáticamente la PRIMERA vez
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     networks:
       - fletes-network
     healthcheck:
@@ -21,31 +33,85 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
-  backend:
-    build: .
-    container_name: fletes-backend
+  # ──────────────────────────────────────────────────────────
+  # PANEL DE ADMINISTRACIÓN — pgAdmin 4
+  # Acceso: http://localhost:5050
+  # Login:  admin@fletesya.com / admin123
+  # ──────────────────────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: fletes-pgadmin
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      PGADMIN_DEFAULT_EMAIL:    admin@fletesya.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_CONFIG_SERVER_MODE: 'False'    # modo desktop (sin login)
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      # Servidor pre-configurado — conéctate sin escribir nada
+      - ./database/pgadmin-servers.json:/pgadmin4/servers.json:ro
+    networks:
+      - fletes-network
+
+  # ──────────────────────────────────────────────────────────
+  # BACKEND — Node.js + TypeScript + Prisma
+  # Hot-reload activado para desarrollo
+  # ──────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fletes-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env                               # nunca subir .env a GitHub
+    environment:
+      # Sobreescribe DATABASE_URL para apuntar al container (no localhost)
       DATABASE_URL: postgresql://fletes_user:fletes_pass@postgres:5432/fletes_db
-      JWT_SECRET: cambia_esto_en_produccion
-      JWT_EXPIRATION: 24h
-      PORT: 3000
       NODE_ENV: development
     ports:
       - "3000:3000"
     volumes:
+      # Bind mount para hot-reload (ts-node-dev detecta cambios)
       - .:/app
+      # Excluir node_modules del host (usar los del container)
       - /app/node_modules
     networks:
       - fletes-network
+    command: >
+      sh -c "
+        echo '⏳ Esperando PostgreSQL...' &&
+        npx prisma db push --force-reset &&
+        npx prisma generate &&
+        npm run dev
+      "
 
+# ──────────────────────────────────────────────────────────
+# VOLÚMENES NOMBRADOS (persistentes entre docker compose down/up)
+# ──────────────────────────────────────────────────────────
 volumes:
   postgres_data:
+    name: fletes_postgres_data
+  pgadmin_data:
+    name: fletes_pgadmin_data
 
+# ──────────────────────────────────────────────────────────
+# RED INTERNA
+# Los servicios se comunican por nombre (ej: "postgres")
+# sin exponer puertos entre ellos innecesariamente
+# ──────────────────────────────────────────────────────────
 networks:
   fletes-network:
+    name: fletes_network
     driver: bridge
