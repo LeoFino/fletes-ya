@@ -92,7 +92,7 @@ services:
     command: >
       sh -c "
         echo '⏳ Esperando PostgreSQL...' &&
-        npx prisma migrate deploy &&
+        npx prisma db push --force-reset &&
         npx prisma generate &&
         npm run dev
       "
