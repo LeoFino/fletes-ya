@@ -57,7 +57,7 @@ fletes-ya/
 
 ### 1. Clonar el repo
 ```bash
-git clone https://github.com/TU_USUARIO/fletes-ya.git
+git clone https://github.com/LeoFino/fletes-ya.git
 cd fletes-ya
 ```
 
